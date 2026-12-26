@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: SettleCore API
+  version: 1.0.0
+  description: Simulated payment processing, double-entry ledger, webhooks and settlement reconciliation. All amounts are integer paise.
+servers: [{url: http://localhost:4000}]
+security: [{bearerAuth: []}, {apiKeyAuth: []}]
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+    apiKeyAuth: {type: apiKey, in: header, name: X-Api-Key}
+  schemas:
+    Error: {type: object, properties: {error: {type: object, properties: {code: {type: string}, message: {type: string}}}}}
+    Payment:
+      type: object
+      properties:
+        id: {type: string}; reference: {type: string}; amount_paise: {type: integer}; fee_paise: {type: integer}
+        refunded_paise: {type: integer}; currency: {type: string, example: INR}
+        status: {type: string, enum: [created, pending, succeeded, failed, partially_refunded, refunded]}
+paths:
+  /api/health: {get: {summary: Health check, security: [], responses: {'200': {description: OK}}}}
+  /api/auth/register: {post: {summary: Register merchant, security: [], responses: {'201': {description: Token + merchant}}}}
+  /api/auth/login: {post: {summary: Login, security: [], responses: {'200': {description: Token + merchant}}}}
+  /api/overview: {get: {summary: Balance, volume, success rate, responses: {'200': {description: Overview stats}}}}
+  /api/payments:
+    get: {summary: List payments (optional ?status=), responses: {'200': {description: Payments}}}
+    post:
+      summary: Create payment (send Idempotency-Key header)
+      parameters: [{name: Idempotency-Key, in: header, schema: {type: string}}]
+      responses: {'201': {description: Created}, '200': {description: Idempotent replay}, '409': {description: Idempotency conflict}}
+  /api/payments/{id}: {get: {summary: Payment detail with ledger, refunds, timeline, responses: {'200': {description: Detail}}}}
+  /api/payments/{id}/checkout: {post: {summary: Simulated checkout {outcome success|failure}, responses: {'200': {description: Updated payment}}}}
+  /api/payments/{id}/refunds: {post: {summary: Create partial/full refund, responses: {'201': {description: Refund created}}}}
+  /api/ledger: {get: {summary: Ledger entries + derived balance, responses: {'200': {description: Ledger}}}}
+  /api/api-keys:
+    get: {summary: List API keys (prefixes only), responses: {'200': {description: Keys}}}
+    post: {summary: Create API key (shown once, stored hashed), responses: {'201': {description: Key}}}
+  /api/webhooks:
+    get: {summary: Endpoints, events and delivery attempts, responses: {'200': {description: Webhooks}}}
+    post: {summary: Register webhook endpoint, responses: {'201': {description: Endpoint + signing secret}}}
+  /api/webhooks/events/{id}/replay: {post: {summary: Replay a webhook event, responses: {'200': {description: Event + deliveries}}}}
+  /api/reconciliation: {post: {summary: Reconcile settlement CSV {csv}, responses: {'201': {description: Matched/missing/mismatched report}}}}
+  /api/audit-logs: {get: {summary: Audit log, responses: {'200': {description: Audit entries}}}}

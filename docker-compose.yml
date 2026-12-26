@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: settlecore
+      POSTGRES_USER: settlecore
+      POSTGRES_PASSWORD: settlecore
+    volumes:
+      - settlecore-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U settlecore"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  app:
+    build: .
+    ports:
+      - "4000:4000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-settlecore-secret-key-0123456789}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/settlecore
+      SPRING_DATASOURCE_USERNAME: settlecore
+      SPRING_DATASOURCE_PASSWORD: settlecore
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  settlecore-db:
